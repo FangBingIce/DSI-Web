@@ -1,0 +1,780 @@
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>方块世界 - 我的世界Java版服务器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;display=swap" rel="stylesheet">
+  <style>
+    /* 弹窗样式 */
+    .popup-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.8);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+    
+    .popup-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+    
+    .popup-content {
+      background-color: #1a1a2e;
+      border: 4px solid #4CC9F0;
+      border-radius: 8px;
+      padding: 2rem;
+      max-width: 300px;
+      width: 90%;
+      text-align: center;
+      transform: scale(0.8);
+      transition: transform 0.3s ease;
+    }
+    
+    .popup-overlay.active .popup-content {
+      transform: scale(1);
+    }
+    
+    .popup-title {
+      font-family: 'Press Start 2P', cursive;
+      color: #4CC9F0;
+      margin-bottom: 1rem;
+      font-size: 1.5rem;
+    }
+    
+    .popup-message {
+      color: #e2e8f0;
+      margin-bottom: 1.5rem;
+      line-height: 1.6;
+    }
+    
+    .countdown-text {
+      color: #4CC9F0;
+      margin: 1rem 0;
+      font-weight: bold;
+    }
+    
+    .popup-button {
+      background-color: #555;
+      color: #bbb;
+      border: none;
+      padding: 0.8rem 2rem;
+      font-weight: bold;
+      cursor: not-allowed;
+      transition: all 0.3s ease;
+      border-radius: 4px;
+      margin-top: 1rem;
+    }
+    
+    .popup-button.enabled {
+      background-color: #4CC9F0;
+      color: #1a1a2e;
+      cursor: pointer;
+    }
+    
+    .popup-button.enabled:hover {
+      background-color: #25a8e0;
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body class="bg-gray-900 text-gray-100 overflow-x-hidden">
+  <!-- 欢迎弹窗 -->
+  <div id="welcome-popup" class="popup-overlay">
+    <div class="popup-content">
+      <h2 class="popup-title">欢迎来到寻梦岛！</h2>
+      <p class="popup-message">
+       警告：<br>
+不要相信任何无关于网站的广告，陌生链接，以免造成您的钱财损失！！！
+        </p>
+      <div class="countdown-text">请等待 <span id="countdown">5</span> 秒后关闭</div>
+      <button id="close-popup" class="popup-button">我已知晓</button>
+    </div>
+  </div>
+
+  <!-- 导航栏 -->
+  <nav id="navbar" class="fixed w-full z-50 transition-all duration-300 bg-coal/80 backdrop-blur-md">
+    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center">
+        <div class="w-10 h-10 grass-texture mr-3 cube-hover"></div>
+        <h1 class="text-primary font-pixel text-xl md:text-2xl">DreamseekingIsland</h1>
+      </div>
+      
+      <!-- 桌面导航 -->
+      <div class="hidden md:flex space-x-8">
+        <a href="#home" class="hover:text-primary transition-colors duration-300">首页</a>
+        <a href="#about" class="hover:text-primary transition-colors duration-300">服务器介绍</a>
+        <a href="#features" class="hover:text-primary transition-colors duration-300">特色玩法</a>
+        <a href="#rules" class="hover:text-primary transition-colors duration-300">规则</a>
+        <a href="#join" class="hover:text-primary transition-colors duration-300">加入我们</a>
+      </div>
+      
+      <!-- 移动端菜单按钮 -->
+      <button id="menu-toggle" class="md:hidden text-2xl">
+        <i class="fa fa-bars"></i>
+      </button>
+    </div>
+    
+    <!-- 移动端导航菜单 -->
+    <div id="mobile-menu" class="hidden md:hidden bg-coal/95 backdrop-blur-md">
+      <div class="container mx-auto px-4 py-3 flex flex-col space-y-4">
+        <a href="#home" class="py-2 hover:text-primary transition-colors duration-300">首页</a>
+        <a href="#about" class="py-2 hover:text-primary transition-colors duration-300">服务器介绍</a>
+        <a href="#features" class="py-2 hover:text-primary transition-colors duration-300">特色玩法</a>
+        <a href="#status" class="py-2 hover:text-primary transition-colors duration-300">服务器状态</a>
+        <a href="#rules" class="py-2 hover:text-primary transition-colors duration-300">规则</a>
+        <a href="#join" class="py-2 hover:text-primary transition-colors duration-300">加入我们</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 英雄区域 -->
+  <section id="home" class="relative min-h-screen flex items-center justify-center overflow-hidden pt-16">
+    <!-- 背景方块动画 -->
+    <div id="bg-cubes" class="absolute inset-0 z-0 opacity-20"></div>
+    
+    <div class="container mx-auto px-4 z-10 text-center">
+      <div class="max-w-4xl mx-auto">
+        <h1 class="font-pixel text-[clamp(2rem,5vw,4rem)] text-primary mb-6 text-shadow animate-[pulse_3s_infinite]">寻梦岛服务器</h1>
+        <p class="text-[clamp(1rem,2vw,1.5rem)] mb-10 text-gray-200">探索无限可能，创造属于你的世界</p>
+        <div class="flex flex-col sm:flex-row justify-center gap-4 mb-12">
+          <a href="#join" class="bg-primary text-coal font-bold py-3 px-8 rounded blocky-border hover:bg-primary/80 transition-all duration-300 transform hover:scale-105">立即加入</a>
+          <a href="#about" class="bg-transparent text-primary border-2 border-primary py-3 px-8 rounded blocky-border hover:bg-primary/10 transition-all duration-300">
+            了解更多
+          </a>
+        </div>
+        
+        <!-- 服务器状态卡片 -->
+        <div class="bg-coal/60 backdrop-blur-md p-6 rounded-lg blocky-border max-w-2xl mx-auto transform hover:scale-105 transition-all duration-300">
+          <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+              <p class="text-gray-300">服务器状态</p>
+              <p class="text-green-400 flex items-center">
+                <i class="fa fa-check-circle mr-2"></i> 在线
+              </p>
+            </div>
+            <div>
+              <p class="text-gray-300">服务器版本</p>
+              <p class="text-primary">1.21.1</p>
+            </div>
+            <div>
+              <p class="text-gray-300">腐竹（服主）</p>
+              <p class="text-diamond" id="player-count">啊戎：Jackrong<br>
+                方冰：Fang_bing</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 向下滚动指示 -->
+    <div class="absolute bottom-10 left-1/2 transform -translate-x-1/2 animate-bounce">
+      <a href="#about" class="text-primary text-3xl">
+        <i class="fa fa-chevron-down"></i>
+      </a>
+    </div>
+  </section>
+
+  <!-- 服务器介绍 -->
+  <section id="about" class="py-20 bg-gradient-to-b from-gray-900 to-coal/50">
+    <div class="container mx-auto px-4">
+      <div class="text-center mb-16">
+        <h2 class="font-pixel text-[clamp(1.5rem,3vw,2.5rem)] text-primary mb-4">服务器介绍</h2>
+        <div class="w-32 h-1 bg-primary mx-auto"></div>
+      </div>
+      
+      <div class="grid md:grid-cols-2 gap-12 items-center">
+        <div class="order-2 md:order-1">
+          <h3 class="text-2xl md:text-3xl font-bold mb-6 text-gray-100">关于寻梦岛</h3>
+          <p class="text-gray-300 mb-4">寻梦岛服务器是一个成立于2025年的MinecraftJava版服务器，我们致力于为玩家提供一个公平、有趣、稳定的游戏环境。</p>
+          <p class="text-gray-300 mb-4">
+            我们的服务器采用最新的技术，确保流畅的游戏体验，同时拥有一支活跃的管理团队，随时解决玩家遇到的问题。
+          </p>
+          <p class="text-gray-300 mb-6">无论你是建筑大师、红石专家、探险爱好者还是PVP高手，都能在这里找到属于自己的乐趣！</p>
+          
+          <div class="grid grid-cols-2 gap-4">
+            <div class="bg-gray-800/50 p-4 rounded-lg border border-primary/30">
+              <p class="text-primary font-bold text-3xl mb-1">1.21.1</p>
+              <p class="text-gray-400">服务器版本</p>
+            </div>
+            <div class="bg-gray-800/50 p-4 rounded-lg border border-primary/30">
+              <p class="text-primary font-bold text-3xl mb-1">24h</p>
+              <p class="text-gray-400">全天在线</p>
+            </div>
+            <div class="bg-gray-800/50 p-4 rounded-lg border border-primary/30">
+              <p class="text-primary font-bold text-3xl mb-1">15+</p>
+              <p class="text-gray-400">最大人数</p>
+            </div>
+            <div class="bg-gray-800/50 p-4 rounded-lg border border-primary/30">
+              <p class="text-primary font-bold text-3xl mb-1">20+</p>
+              <p class="text-gray-400">游玩玩家</p>
+            </div>
+          </div>
+        </div>
+        
+        <div class="order-1 md:order-2 relative">
+          <div class="aspect-video rounded-lg overflow-hidden blocky-border cube-hover">
+            <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/code_assistant/b4965c70dc2c468b8994fb777a496f79~tplv-a9rns2rl98-image.image?rcl=2025081522042146FB5C44207311BB4E44&amp;rk3s=8e244e95&amp;rrcfp=e75484ac&amp;x-expires=1755871463&amp;x-signature=HRzhmVhWVlyZ%2F45sAdjIOgV8SLk%3D" alt="我的世界服务器截图" class="w-full h-full object-cover">
+          </div>
+          <!-- 装饰性方块 -->
+          <div class="absolute -bottom-6 -left-6 w-16 h-16 grass-texture cube-hover"></div>
+          <div class="absolute -top-6 -right-6 w-16 h-16 dirt-texture cube-hover"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 特色玩法 -->
+  <section id="features" class="py-20 bg-gray-900 relative overflow-hidden">
+    <!-- 背景装饰 -->
+    <div class="absolute top-0 left-0 w-full h-full opacity-5">
+      <div class="grass-texture w-full h-32"></div>
+      <div class="dirt-texture w-full h-full"></div>
+    </div>
+    
+    <div class="container mx-auto px-4 relative z-10">
+      <div class="text-center mb-16">
+        <h2 class="font-pixel text-[clamp(1.5rem,3vw,2.5rem)] text-primary mb-4">特色玩法</h2>
+        <div class="w-32 h-1 bg-primary mx-auto mb-6"></div>
+        <p class="text-gray-400 max-w-2xl mx-auto">我们提供多种游戏模式，满足不同玩家的需求，让每个人都能找到自己喜欢的玩法</p>
+      </div>
+      
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <!-- 生存玩家 -->
+        <div class="bg-coal/60 backdrop-blur-md rounded-lg overflow-hidden blocky-border cube-hover">
+          <div class="h-48 overflow-hidden">
+            <img src="10.png" alt="生存模式截图" class="w-full h-full object-cover transition-transform duration-500 hover:scale-110">
+          </div>
+          <div class="p-6">
+            <h3 class="text-xl font-bold mb-3 text-primary flex items-center">
+              <i class="fa fa-tree mr-2"></i> 生存玩家
+            </h3>
+            <p class="text-gray-300 mb-4">经典的生存体验，收集资源、建造家园、对抗怪物，与其他玩家合作。</p>
+            <ul class="text-gray-400 space-y-2 mb-6">
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>原版生存体验</span>
+              </li>
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>玩家交易系统</span>
+              </li>
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>自定义事件</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+        
+        <!-- 建造玩家 -->
+        <div class="bg-coal/60 backdrop-blur-md rounded-lg overflow-hidden blocky-border cube-hover">
+          <div class="h-48 overflow-hidden">
+            <img src="11.png" alt="建造模式截图" class="w-full h-full object-cover transition-transform duration-500 hover:scale-110">
+          </div>
+          <div class="p-6">
+            <h3 class="text-xl font-bold mb-3 text-diamond flex items-center">
+              <i class="fa fa-cube mr-2"></i> 建造玩家
+            </h3>
+            <p class="text-gray-300 mb-4">
+             尽情发挥你的想象力，建造宏伟的建筑，展示你的创意。
+            </p>
+            <ul class="text-gray-400 space-y-2 mb-6">
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>无限资源</span>
+              </li>
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>飞行模式</span>
+              </li>
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>建筑比赛</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+        
+        <!-- PVP竞技场 -->
+        <div class="bg-coal/60 backdrop-blur-md rounded-lg overflow-hidden blocky-border cube-hover">
+          <div class="h-48 overflow-hidden">
+            <img src="14.png" alt="PVP竞技场截图" class="w-full h-full object-cover transition-transform duration-500 hover:scale-110">
+          </div>
+          <div class="p-6">
+            <h3 class="text-xl font-bold mb-3 text-gold flex items-center">
+              <i class="fa fa-shield mr-2"></i> PVP竞技场
+            </h3>
+            <p class="text-gray-300 mb-4">
+              与其他玩家一决高下，多种竞技场和多种武器，赢取丰厚奖励。
+            </p>
+            <ul class="text-gray-400 space-y-2 mb-6">
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>多种竞技场</span>
+              </li>
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>排名系统</span>
+              </li>
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>奖励机制</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+        
+        <!-- 生电玩家 -->
+        <div class="bg-coal/60 backdrop-blur-md rounded-lg overflow-hidden blocky-border cube-hover">
+          <div class="h-48 overflow-hidden">
+            <img src="13.png" alt="红石科技截图" class="w-full h-full object-cover transition-transform duration-500 hover:scale-110">
+          </div>
+          <div class="p-6">
+            <h3 class="text-xl font-bold mb-3 text-redstone flex items-center">
+              <i class="fa fa-bolt mr-2"></i> 生电玩家
+            </h3>
+            <p class="text-gray-300 mb-4">
+              专注于红石技术的玩家，设计自动化系统，实现资源高效生产。
+            </p>
+            <ul class="text-gray-400 space-y-2 mb-6">
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>红石科技挑战</span>
+              </li>
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>自动化农场</span>
+              </li>
+              <li class="flex items-start">
+                <i class="fa fa-check text-green-400 mt-1 mr-2"></i>
+                <span>机械装置共享</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 服务器规则 -->
+  <section id="rules" class="py-20 bg-gray-900">
+    <div class="container mx-auto px-4">
+      <div class="text-center mb-16">
+        <h2 class="font-pixel text-[clamp(1.5rem,3vw,2.5rem)] text-primary mb-4">服务器规则</h2>
+        <div class="w-32 h-1 bg-primary mx-auto mb-6"></div>
+        <p class="text-gray-400 max-w-2xl mx-auto">为了维护良好的游戏环境，请所有玩家遵守以下规则</p>
+      </div>
+      
+      <div class="max-w-4xl mx-auto">
+        <div class="grid md:grid-cols-2 gap-8">
+          <!-- 规则列表1 -->
+          <div class="bg-coal/60 backdrop-blur-md p-6 rounded-lg blocky-border">
+            <h3 class="text-xl font-bold mb-6 text-primary flex items-center">
+              <i class="fa fa-exclamation-circle mr-2"></i> 基本规则
+            </h3>
+            <ul class="space-y-4">
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">1</span>
+                <span>尊重所有玩家和管理员，禁止辱骂、歧视或骚扰他人</span>
+              </li>
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">2</span>
+                <span>禁止使用任何作弊软件、黑客工具或漏洞</span>
+              </li>
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">3</span>
+                <span>禁止发布任何违法、色情、暴力或不适当的内容</span>
+              </li>
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">4</span>
+                <span>禁止恶意破坏他人建筑或财产（除非在PVP区域）</span>
+              </li>
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">5</span>
+                <span>禁止刷屏或发送垃圾信息</span>
+              </li>
+            </ul>
+          </div>
+          
+          <!-- 规则列表2 -->
+          <div class="bg-coal/60 backdrop-blur-md p-6 rounded-lg blocky-border">
+            <h3 class="text-xl font-bold mb-6 text-primary flex items-center">
+              <i class="fa fa-gavel mr-2"></i> 进阶规则
+            </h3>
+            <ul class="space-y-4">
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">6</span>
+                <span>禁止利用游戏漏洞获取不正当优势</span>
+              </li>
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">7</span>
+                <span>禁止建造令人不适或冒犯性的建筑</span>
+              </li>
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">8</span>
+                <span>禁止未经允许的广告或宣传其他服务器</span>
+              </li>
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">9</span>
+                <span>禁止在非PVP区域攻击其他玩家</span>
+              </li>
+              <li class="flex items-start">
+                <span class="bg-primary text-coal rounded-full w-6 h-6 flex items-center justify-center mr-3 flex-shrink-0 mt-0.5">10</span>
+                <span>管理员拥有最终解释权，需服从管理员的合理指示</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+        
+        <!-- 处罚机制 -->
+        <div class="mt-10 bg-gray-800/60 backdrop-blur-md p-6 rounded-lg blocky-border">
+          <h3 class="text-xl font-bold mb-4 text-primary">处罚机制</h3>
+          <p class="text-gray-300 mb-4">违反规则将根据情节轻重受到以下处罚：</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-yellow-900/30 p-4 rounded-lg border border-yellow-500/30">
+              <h4 class="text-yellow-400 font-bold mb-2">警告</h4>
+              <p class="text-gray-300 text-sm">首次轻微违规将给予警告</p>
+            </div>
+            <div class="bg-orange-900/30 p-4 rounded-lg border border-orange-500/30">
+              <h4 class="text-orange-400 font-bold mb-2">禁言</h4>
+              <p class="text-gray-300 text-sm">重复违规或较严重违规将被禁言</p>
+            </div>
+            <div class="bg-red-900/30 p-4 rounded-lg border border-red-500/30">
+              <h4 class="text-red-400 font-bold mb-2">封禁</h4>
+              <p class="text-gray-300 text-sm">严重违规或屡教不改将被永久封禁</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 加入我们 -->
+  <section id="join" class="py-20 bg-gradient-to-b from-coal/30 to-gray-900 relative overflow-hidden">
+    <!-- 背景装饰 -->
+    <div class="absolute inset-0 overflow-hidden opacity-10">
+      <div class="absolute top-0 left-0 w-full h-full">
+        <div id="floating-blocks" class="w-full h-full"></div>
+      </div>
+    </div>
+    
+    <div class="container mx-auto px-4 relative z-10">
+      <div class="text-center mb-16">
+        <h2 class="font-pixel text-[clamp(1.5rem,3vw,2.5rem)] text-primary mb-4">加入我们</h2>
+        <div class="w-32 h-1 bg-primary mx-auto mb-6"></div>
+        <p class="text-gray-400 max-w-2xl mx-auto">准备好开始你的冒险了吗？按照以下步骤加入我们的服务器</p>
+      </div>
+      
+      <div class="max-w-4xl mx-auto">
+        <div class="grid md:grid-cols-2 gap-10 items-center">
+          <div>
+            <div class="bg-coal/60 backdrop-blur-md p-8 rounded-lg blocky-border">
+              <h3 class="text-2xl font-bold mb-6 text-primary">服务器信息</h3>
+              
+                <div>
+                  <h4 class="text-gray-300 mb-1">版本</h4>
+                  <div class="bg-gray-800 p-3 rounded">
+                    <span>1.21.1</span>
+                  </div>
+                </div>
+                
+                <div>
+                  <h4 class="text-gray-300 mb-1">加入方式</h4>
+                  <ol class="list-decimal list-inside text-gray-300 space-y-2 pl-2">
+                    <li>启动我的世界Java版 1.21.1   Dream-seeking Island安装包</li>
+                    <li>点击"多人游戏"</li>
+                    <li>点击"添加服务器"</li>
+                    <li>输入服务器名称和地址</li>
+                    <li>点击"完成"并加入服务器</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div>
+            <h3 class="text-2xl font-bold mb-6 text-primary">社区平台</h3>
+            <p class="text-gray-300 mb-6">加入我们的社区，获取最新消息，结识更多玩家，参与讨论和活动</p>
+            
+            <div class="space-y-4">
+              <a href="https://qm.qq.com/q/Srlq1PgxuA" class="flex items-center bg-[#7289DA]/20 hover:bg-[#7289DA]/30 border border-[#7289DA]/50 p-4 rounded-lg transition-all duration-300">
+                <div class="w-12 h-12 rounded-full bg-[#7289DA] flex items-center justify-center mr-4">
+                  <i class="fa fa-qq text-2xl"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold">QQ</h4>
+                  <p class="text-gray-400 text-sm">加入QQ聊群，以获取服务器IP，端口及游戏安装包</p>
+                </div>
+              </a>
+
+              <div class="space-y-4">
+              <a href="https://wx.mail.qq.com/home/index?sid=zZU1cowuMmEuik9QAI9UTAAA#/compose?mailid=ZD0017_afzN6ceMBY8u52gATiccDf8" class="flex items-center bg-[#7289DA]/20 hover:bg-[#7289DA]/30 border border-[#7289DA]/50 p-4 rounded-lg transition-all duration-300">
+                <div class="w-12 h-12 rounded-full bg-[#7289DA] flex items-center justify-center mr-4">
+                  <i class="fa fa-qq text-2xl"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold">QQ邮箱（2408197781@qq.com）</h4>
+                  <p class="text-gray-400 text-sm">服务器的专用邮箱，可用于投稿，反馈意见或建议</p>
+                </div>
+              </a>
+
+              <div class="space-y-4">
+              <a href="20" class="flex items-center bg-[#7289DA]/20 hover:bg-[#7289DA]/30 border border-[#7289DA]/50 p-4 rounded-lg transition-all duration-300">
+                <div class="w-12 h-12 rounded-full bg-[#7289DA] flex items-center justify-center mr-4">
+                  <i class="fa fa-qq text-2xl"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold">QQ频道</h4>
+                  <p class="text-gray-400 text-sm">服务器的QQ频道，可用于发帖，讨论问题</p>
+                </div>
+              </a>
+              
+              <a href="https://weibo.com/u/8008603159" class="flex items-center bg-[#1DA1F2]/20 hover:bg-[#1DA1F2]/30 border border-[#1DA1F2]/50 p-4 rounded-lg transition-all duration-300">
+                <div class="w-12 h-12 rounded-full bg-[#1DA1F2] flex items-center justify-center mr-4">
+                  <i class="fa fa-weibo text-2xl"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold">微博</h4>
+                  <p class="text-gray-400 text-sm">关注我们的帖子，以获取服务器最新的动态</p>
+                </div>
+              </a>
+              
+              <a href="23.jpg" class="flex items-center bg-[#1DA1F2]/20 hover:bg-[#1DA1F2]/30 border border-[#1DA1F2]/50 p-4 rounded-lg transition-all duration-300">
+                <div class="w-12 h-12 rounded-full bg-[#1DA1F2] flex items-center justify-center mr-4">
+                  <i class="fa fa-youtube-play text-2xl"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold">抖音</h4>
+                  <p class="text-gray-400 text-sm">观看游戏视频和教程，以获取服务器最新的动态</p>
+                </div>
+              </a>
+              
+              <a href="21.jpg" class="flex items-center bg-[#E60023]/20 hover:bg-[#E60023]/30 border border-[#E60023]/50 p-4 rounded-lg transition-all duration-300">
+                <div class="w-12 h-12 rounded-full bg-[#E60023] flex items-center justify-center mr-4">
+                  <i class="fa fa-weixin text-2xl"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold">微信公众号</h4>
+                  <p class="text-gray-400 text-sm">有不会的问题可以私信找公众号管理员</p>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 新闻公告 -->
+  <section class="py-20 bg-gray-900">
+    <div class="container mx-auto px-4">
+      <div class="text-center mb-16">
+        <h2 class="font-pixel text-[clamp(1.5rem,3vw,2.5rem)] text-primary mb-4">新闻公告</h2>
+        <div class="w-32 h-1 bg-primary mx-auto mb-6"></div>
+        <p class="text-gray-400 max-w-2xl mx-auto">了解服务器的最新动态和即将到来的活动</p>
+      </div>
+      
+      <div class="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+        <!-- 新闻1 -->
+        <div class="bg-coal/60 backdrop-blur-md rounded-lg overflow-hidden blocky-border cube-hover">
+          <div class="h-48 overflow-hidden">
+            <img src="22.png" alt="服务器更新公告" class="w-full h-full object-cover transition-transform duration-500 hover:scale-110">
+          </div>
+          <div class="p-6">
+            <div class="text-gray-400 text-sm mb-2">2025-08-15</div>
+            <h3 class="text-xl font-bold mb-3 text-primary">喜报：寻梦岛服务器4炸了！</h3>
+            <p class="text-gray-300 mb-4">
+              喜报啊，这喜报可太喜报了
+            </p>
+          </div>
+        </div>
+        
+        <!-- 新闻2 -->
+        <div class="bg-coal/60 backdrop-blur-md rounded-lg overflow-hidden blocky-border cube-hover">
+          <div class="h-48 overflow-hidden">
+            <img src="21.png" alt="建筑比赛公告" class="w-full h-full object-cover transition-transform duration-500 hover:scale-110">
+          </div>
+          <div class="p-6">
+            <div class="text-gray-400 text-sm mb-2">2025-08-17</div>
+            <h3 class="text-xl font-bold mb-3 text-primary">我们终于有了自己的官网</h3>
+            <p class="text-gray-300 mb-4">
+              我们很高兴地宣布，寻梦岛服务器有了自己的官网
+            </p>
+          </div>
+        </div>
+        
+        <!-- 新闻3 -->
+        <div class="bg-coal/60 backdrop-blur-md rounded-lg overflow-hidden blocky-border cube-hover">
+          <div class="h-48 overflow-hidden">
+            <img src="18.png" alt="新管理员公告" class="w-full h-full object-cover transition-transform duration-500 hover:scale-110">
+          </div>
+          <div class="p-6">
+            <div class="text-gray-400 text-sm mb-2">2025-08-15</div>
+            <h3 class="text-xl font-bold mb-3 text-primary">欢迎新管理员加入团队</h3>
+            <p class="text-gray-300 mb-4">
+              我们很高兴地欢迎两位新管理员加入团队，他们将帮助我们更好地维护服务器秩序和解决玩家问题
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 页脚 -->
+  <footer class="bg-coal py-12">
+    <div class="container mx-auto px-4">
+      <div class="grid md:grid-cols-4 gap-8 mb-10">
+        <div>
+          <div class="flex items-center mb-4">
+            <div class="w-10 h-10 grass-texture mr-3"></div>
+            <h2 class="text-primary font-pixel text-xl">方块世界</h2>
+          </div>
+          <p class="text-gray-400 mb-4">
+            一个充满创造力和乐趣的MinecraftJava版服务器，欢迎你的加入！
+          </p>
+          <div class="flex space-x-4">
+            <a href="https://qm.qq.com/q/Srlq1PgxuA" class="text-gray-400 hover:text-primary transition-colors">
+              <i class="fa fa-qq text-xl"></i>
+            </a>
+            <a href="https://weibo.com/u/8008603159" class="text-gray-400 hover:text-primary transition-colors">
+              <i class="fa fa-weibo text-xl"></i>
+            </a>
+            <a href="21.jpg" class="text-gray-400 hover:text-primary transition-colors">
+              <i class="fa fa-weixin text-xl"></i>
+            </a>
+            <a href="23.jpg" class="text-gray-400 hover:text-primary transition-colors">
+              <i class="fa fa-youtube-play text-xl"></i>
+            </a>
+          </div>
+        </div>
+        
+        <div>
+          <h3 class="text-lg font-bold mb-4 text-primary">快速链接</h3>
+          <ul class="space-y-2">
+            <li><a href="#home" class="text-gray-400 hover:text-primary transition-colors">首页</a></li>
+            <li><a href="#about" class="text-gray-400 hover:text-primary transition-colors">服务器介绍</a></li>
+            <li><a href="#features" class="text-gray-400 hover:text-primary transition-colors">特色玩法</a></li>
+            <li><a href="#status" class="text-gray-400 hover:text-primary transition-colors">服务器状态</a></li>
+            <li><a href="#rules" class="text-gray-400 hover:text-primary transition-colors">规则</a></li>
+            <li><a href="#join" class="text-gray-400 hover:text-primary transition-colors">加入我们</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h3 class="text-lg font-bold mb-4 text-primary">支持</h3>
+          <ul class="space-y-2">
+            <li><a href="pages\help-center.html" class="text-gray-400 hover:text-primary transition-colors">帮助中心</a></li>
+            <li><a href="pages\pages\faq.html" class="text-gray-400 hover:text-primary transition-colors">常见问题</a></li>
+            <li><a href="pages\pages\pages\contact.html" class="text-gray-400 hover:text-primary transition-colors">联系我们</a></li>
+            <li><a href="pages\pages\pages\pages\report-player.html" class="text-gray-400 hover:text-primary transition-colors">举报玩家</a></li>
+            <li><a href="pages\pages\pages\pages\pages\appeal-unban.html" class="text-gray-400 hover:text-primary transition-colors">申请解封</a></li>
+          </ul>
+        </div>
+      </div>
+    
+      <div class="border-t border-gray-800 pt-8 text-center text-gray-500 text-sm">
+        <p>© 2025 D_S_I服务器. 保留所有权利.</p>
+        <p class="mt-2">我的世界(Minecraft)是Mojang Studios的注册商标. 本服务器与Mojang Studios无关.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // 弹窗功能
+    document.addEventListener('DOMContentLoaded', function() {
+      const popup = document.getElementById('welcome-popup');
+      const closeBtn = document.getElementById('close-popup');
+      const countdownElement = document.getElementById('countdown');
+      let seconds = 5;
+      
+      // 显示弹窗
+      setTimeout(() => {
+        popup.classList.add('active');
+        
+        // 启动倒计时
+        const countdownInterval = setInterval(() => {
+          seconds--;
+          countdownElement.textContent = seconds;
+          
+          // 倒计时结束，启用关闭按钮
+          if (seconds <= 0) {
+            clearInterval(countdownInterval);
+            countdownElement.textContent = "0";
+            closeBtn.classList.add('enabled');
+          }
+        }, 1000);
+      }, 500);
+      
+      // 关闭弹窗（只有倒计时结束后才能关闭）
+      closeBtn.addEventListener('click', function() {
+        if (seconds <= 0) {
+          popup.classList.remove('active');
+        }
+      });
+      
+      // 点击弹窗外部关闭（只有倒计时结束后才能关闭）
+      popup.addEventListener('click', function(e) {
+        if (e.target === popup && seconds <= 0) {
+          popup.classList.remove('active');
+        }
+      });
+
+      // 移动端菜单切换
+      const menuToggle = document.getElementById('menu-toggle');
+      const mobileMenu = document.getElementById('mobile-menu');
+      
+      menuToggle.addEventListener('click', function() {
+        mobileMenu.classList.toggle('hidden');
+        const icon = menuToggle.querySelector('i');
+        if (icon.classList.contains('fa-bars')) {
+          icon.classList.replace('fa-bars', 'fa-times');
+        } else {
+          icon.classList.replace('fa-times', 'fa-bars');
+        }
+      });
+
+      // 导航栏滚动效果
+      const navbar = document.getElementById('navbar');
+      window.addEventListener('scroll', function() {
+        if (window.scrollY > 50) {
+          navbar.classList.add('bg-coal/95');
+          navbar.classList.remove('bg-coal/80');
+        } else {
+          navbar.classList.add('bg-coal/80');
+          navbar.classList.remove('bg-coal/95');
+        }
+      });
+
+      // 平滑滚动
+      document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+          e.preventDefault();
+          
+          // 关闭移动菜单（如果打开）
+          if (!mobileMenu.classList.contains('hidden')) {
+            mobileMenu.classList.add('hidden');
+            const icon = menuToggle.querySelector('i');
+            icon.classList.replace('fa-times', 'fa-bars');
+          }
+          
+          document.querySelector(this.getAttribute('href')).scrollIntoView({
+            behavior: 'smooth'
+          });
+        });
+      });
+    });
+  </script>
+</body>
+</html>

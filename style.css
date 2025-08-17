@@ -1,0 +1,39 @@
+/* Tailwind 配置通过 script 标签实现，此处仅提取自定义工具类和额外样式 */
+
+/* 自定义工具类 */
+.text-shadow {
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+}
+.blocky-border {
+  border-image: url('data:image/svg+xml;utf8,<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M0,0 L100,0 L100,100 L0,100 Z" fill="none" stroke="%237CFC00" stroke-width="4" stroke-linecap="square"/></svg>') 1 repeat;
+  border-width: 4px;
+  border-style: solid;
+}
+.cube-hover {
+  transition: transform 0.3s ease;
+}
+.cube-hover:hover {
+  transform: translateY(-10px) rotateX(5deg) rotateY(5deg);
+}
+.grass-texture {
+  background-image: url('data:image/svg+xml;utf8,<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" fill="%237CFC00"/><rect x="5" y="5" width="10" height="10" fill="%2376B900" opacity="0.5"/><rect x="25" y="5" width="10" height="10" fill="%2376B900" opacity="0.5"/><rect x="5" y="25" width="10" height="10" fill="%2376B900" opacity="0.5"/><rect x="25" y="25" width="10" height="10" fill="%2376B900" opacity="0.5"/></svg>');
+}
+.dirt-texture {
+  background-image: url('data:image/svg+xml;utf8,<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" fill="%238B4513"/><rect x="0" y="0" width="20" height="20" fill="%23704010" opacity="0.3"/><rect x="20" y="20" width="20" height="20" fill="%23704010" opacity="0.3"/></svg>');
+}
+.redstone-texture {
+  background-image: url('data:image/svg+xml;utf8,<svg width="40" height="40" viewBox="0 0 40 40" src="19.png"><rect width="40" height="40" fill="%23C41E3A"/><rect x="10" y="10" width="5" height="20" fill="%239E1429" opacity="0.7"/><rect x="25" y="10" width="5" height="20" fill="%239E1429" opacity="0.7"/><rect x="10" y="10" width="20" height="5" fill="%239E1429" opacity="0.7"/><rect x="10" y="25" width="20" height="5" fill="%239E1429" opacity="0.7"/></svg>');
+}
+
+/* 漂浮动画 */
+@keyframes float {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-50px) rotate(10deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
